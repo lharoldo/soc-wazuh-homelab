@@ -1,0 +1,72 @@
+<!-- rotina_rules.xml — ruído de rotina que NÃO é ameaça, provado caso a caso. IDs 100350-100359.
+     Ideia: o painel só fica vermelho/amarelo quando há algo para fazer. Cada regra rebaixa um padrão
+     específico; qualquer coisa parecida mas diferente continua no nível original.
+     Testar com /var/ossec/bin/wazuh-logtest antes de reiniciar o manager. -->
+<group name="homelab,rotina,">
+  <!-- Rootcheck 510 "File present on /dev": em container LXC o lxcfs monta /dev/.lxc/proc/* e cria /dev/.lxc-boot-id.
+       Presente em todo CT = falso positivo. Outro arquivo em /dev continua nível 7. -->
+  <rule id="100350" level="2">
+    <if_sid>510</if_sid>
+    <match>/dev/.lxc</match>
+    <description>Rotina: /dev/.lxc/ do LXC (lxcfs), não é rootkit</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- Proxmox: arquivos internos do pmxcfs (/etc/pve) e o 76pveproxy que o pve-daily-update reescreve todo dia. -->
+  <rule id="100351" level="2">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">^/etc/pve/(\.rrd|\.version|\.clusterlog|\.members|nodes/[^/]+/lrm_status)$|^/etc/apt/apt\.conf\.d/76pveproxy$</field>
+    <description>Rotina: arquivo interno do Proxmox ($(file))</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- Proxmox: ao ligar um CT/VM a placa virtual (vethNNNiX / tapNNNiX / fwprNNN) entra na bridge em modo promíscuo. -->
+  <rule id="100352" level="3">
+    <if_sid>80710</if_sid>
+    <regex>dev=veth\d+i\d|dev=tap\d+i\d|dev=fwpr\d+p\d|dev=fwln\d+i\d</regex>
+    <description>Rotina: placa virtual de CT/VM entrou na bridge (boot do guest)</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- LVM grava um .vg em /etc/lvm/archive (e reescreve /etc/lvm/backup/pve) a cada snapshot do vzdump. -->
+  <rule id="100353" level="2">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/lvm/(archive/[^/]+\.vg|backup/pve)$</field>
+    <description>Rotina: arquivo de metadados do LVM (snapshot do backup)</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- Config de CT/VM: o vzdump grava/tira o "lock: backup" a cada job.
+       Nível 5: some do painel (>= 7) mas continua pesquisável. -->
+  <rule id="100354" level="5">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">^/etc/pve/nodes/[^/]+/(lxc|qemu-server)/\d+\.conf$</field>
+    <description>Rotina: config de guest mudou (lock do backup vzdump) ($(file))</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- Docker dentro de CT sem privilégio (uid 100000+): veth de 7 hex entra/sai da bridge do Docker.
+       Testado no wazuh-logtest: veth do Docker = nível 3; outra placa = nível original. -->
+  <rule id="100355" level="3">
+    <if_sid>80710</if_sid>
+    <regex type="pcre2">dev=veth[0-9a-f]{7} .*\buid=10\d{4,5} </regex>
+    <description>Rotina: Docker dentro de CT sem privilégio ligou container (veth)</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- O cron.daily do google-chrome reescreve o .sources e o /etc/default dele. -->
+  <rule id="100356" level="2">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">^/etc/default/google-chrome$|^/etc/apt/sources\.list\.d/google-chrome\.sources$</field>
+    <description>Rotina: cron diário do Google Chrome reescreve o repositório</description>
+    <group>homelab_rotina,</group>
+  </rule>
+
+  <!-- O pve-cluster troca a chave de autenticação a cada 24 h e reescreve o .vmlist. Nível 5 (pesquisável, fora do painel). -->
+  <rule id="100357" level="5">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/pve/(\.vmlist|authkey\.pub(\.old)?|priv/authkey\.key)$</field>
+    <description>Rotina: rotação diária da authkey / vmlist do Proxmox ($(file))</description>
+    <group>homelab_rotina,</group>
+  </rule>
+</group>

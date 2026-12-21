@@ -1,0 +1,19 @@
+<!-- auditd_rules.xml — eventos do auditd do hipervisor (chaves definidas em hosts/audit-50-cis.rules).
+     IDs 100200-100209. Nível 12 = vai para o Telegram. -->
+<group name="audit,homelab_auditd,">
+  <rule id="100200" level="12">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^identity$|^scope$|^sshd$|^chaves_root$</field>
+    <description>Hipervisor: mudança em usuário/sudo/SSH/chaves do root ($(audit.key)): $(audit.file.name) por $(audit.exe)</description>
+  </rule>
+  <rule id="100201" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^cron$|^modulos$</field>
+    <description>Hipervisor: mudança em cron ou módulo do kernel ($(audit.key)): $(audit.file.name) por $(audit.exe)</description>
+  </rule>
+  <rule id="100202" level="6">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^rede$|^hora$|^montagem$|^permissao$|^sudo_log$</field>
+    <description>Hipervisor: auditd $(audit.key): $(audit.file.name) por $(audit.exe)</description>
+  </rule>
+</group>

@@ -1,0 +1,16 @@
+# segredos
+.env
+.env.*
+!.env.example
+telegram.env
+*.pem
+*.key
+wazuh-passwords.txt
+wazuh-install-files.tar
+
+# gerados
+*.ndjson
+__pycache__/
+*.pyc
+build-out/
+*.deb

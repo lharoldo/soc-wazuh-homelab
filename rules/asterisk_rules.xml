@@ -1,0 +1,18 @@
+<!-- asterisk_rules.xml — PBX Asterisk (ramais/interfone). IDs 100330-100339.
+     O Asterisk manda notice/warning/security ao journald (logger.conf: syslog.local0 => notice,warning,error,security)
+     e o agente Wazuh lê. Só regra, sem decoder próprio: filho local do decoder "asterisk" do pacote não é aplicado,
+     então a regra casa pelo texto (o IP de origem aparece no log completo). -->
+<group name="homelab,asterisk,">
+  <rule id="100330" level="5">
+    <if_sid>6201,6202</if_sid>
+    <match>log_failed_request</match>
+    <regex>Failed to authenticate|No matching endpoint found</regex>
+    <description>Asterisk: tentativa SIP recusada (senha/ramal errado)</description>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100331" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100330</if_matched_sid>
+    <description>Asterisk: ataque de senha SIP (8+ recusas em 2 min)</description>
+    <group>authentication_failures,</group>
+  </rule>
+</group>

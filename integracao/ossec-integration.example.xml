@@ -1,0 +1,17 @@
+<!-- Trechos para o /var/ossec/etc/ossec.conf do MANAGER (dentro de <ossec_config>). -->
+
+<!-- 1) Alerta >= 12 vai para o Telegram -->
+<integration>
+  <name>custom-telegram</name>
+  <level>12</level>
+  <alert_format>json</alert_format>
+</integration>
+
+<!-- 2) Recebe syslog dos roteadores / NAS. Liste só quem pode mandar log
+        (os dispositivos ou um relay rsyslog que concentra todos). -->
+<remote>
+  <connection>syslog</connection>
+  <port>514</port>
+  <protocol>udp</protocol>
+  <allowed-ips>192.168.1.0/24</allowed-ips>
+</remote>

@@ -1,0 +1,43 @@
+<!-- openwrt_decoders.xml — logs de roteadores OpenWrt recebidos por syslog.
+     Instalar em /var/ossec/etc/decoders/ no manager do Wazuh. -->
+
+<!-- Wi-Fi: AP-STA-CONNECTED / DISCONNECTED -->
+<decoder name="openwrt-hostapd">
+  <program_name>^hostapd$</program_name>
+</decoder>
+<decoder name="openwrt-hostapd-sta">
+  <parent>openwrt-hostapd</parent>
+  <regex>^(\S+): (AP-STA-\S+) (\S+)</regex>
+  <order>iface,wifi_event,mac</order>
+</decoder>
+
+<!-- DHCP: DHCPACK(br-lan) <ip> <mac> <nome-do-aparelho> -->
+<decoder name="openwrt-dnsmasq-dhcp">
+  <program_name>^dnsmasq-dhcp$</program_name>
+</decoder>
+<decoder name="openwrt-dhcpack">
+  <parent>openwrt-dnsmasq-dhcp</parent>
+  <regex type="pcre2">^DHCPACK\((\S+)\) (\S+) (\S+) ?(\S*)</regex>
+  <order>iface,srcip,mac,device</order>
+</decoder>
+
+<!-- Interface caiu/subiu: Interface 'wan' is now down -->
+<decoder name="openwrt-netifd">
+  <program_name>^netifd$</program_name>
+</decoder>
+<decoder name="openwrt-netifd-iface">
+  <parent>openwrt-netifd</parent>
+  <regex>^Interface '(\S+)' is now (\S+)</regex>
+  <order>iface,iface_status</order>
+</decoder>
+
+<!-- dawn (steering de Wi-Fi): cliente expulso do AP -->
+<decoder name="openwrt-dawn">
+  <program_name>^dawn$</program_name>
+</decoder>
+
+<!-- Scripts de vigilância próprios que rodam nos roteadores e escrevem com "logger -t <nome>".
+     Ajuste a lista para os nomes dos seus scripts. -->
+<decoder name="homelab-vigia">
+  <program_name type="pcre2">^(vigia-\S+|failover-\S+|wan-guard|net-watchdog|ddns-resync)$</program_name>
+</decoder>

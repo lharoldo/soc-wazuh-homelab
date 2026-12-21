@@ -1,0 +1,31 @@
+#!/bin/bash
+# soc-reconhecer — marca alertas do Wazuh como "reconhecidos" (resolvidos/explicados) para saírem do painel.
+# Regra de uso: resolvido ou explicado sai do painel; o que não tem explicação fica e é tratado.
+#
+# Uso: soc-reconhecer '<query Lucene>' '<motivo>' [desde, padrão now-7d]
+#   ex.: soc-reconhecer 'agent.name:pve AND data.audit.exe:"/usr/sbin/userdel"' 'remoção de pacote planejada'
+#   listar o que já foi marcado (e por quê): soc-reconhecer --listar
+#
+# Grava o campo "reconhecido" (texto do motivo) no próprio alerta, via API do dashboard (console proxy).
+# Credenciais: variáveis WAZUH_URL, WAZUH_USER, WAZUH_PASS (ex.: do .env do projeto).
+set -euo pipefail
+: "${WAZUH_URL:?defina WAZUH_URL}" "${WAZUH_PASS:?defina WAZUH_PASS}"
+WAZUH_USER=${WAZUH_USER:-admin}
+
+api(){   # api <método> <caminho no indexer> [corpo JSON]
+  local caminho
+  caminho=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=""))' "$2")
+  curl -sk -m120 -u "$WAZUH_USER:$WAZUH_PASS" -H 'osd-xsrf: true' -H 'Content-Type: application/json' -X POST \
+    "${WAZUH_URL%/}/api/console/proxy?path=$caminho&method=$1" ${3:+-d "$3"}
+}
+
+if [ "${1:-}" = "--listar" ]; then
+  api POST 'wazuh-alerts-*/_search' '{"size":0,"query":{"exists":{"field":"reconhecido"}},"aggs":{"m":{"terms":{"field":"reconhecido","size":50}}}}' \
+   | python3 -c 'import sys,json;[print(b["doc_count"],"·",b["key"]) for b in json.load(sys.stdin)["aggregations"]["m"]["buckets"]]'
+  exit 0
+fi
+
+Q=${1:?query}; M=${2:?motivo}; DESDE=${3:-now-7d}
+BODY=$(python3 -c 'import json,sys;q,m,d=sys.argv[1:];print(json.dumps({"script":{"source":"ctx._source.reconhecido=params.m","lang":"painless","params":{"m":m}},"query":{"bool":{"must":[{"query_string":{"query":q}},{"range":{"timestamp":{"gte":d}}}],"must_not":[{"exists":{"field":"reconhecido"}}]}}}))' "$Q" "$M" "$DESDE")
+api POST 'wazuh-alerts-*/_update_by_query?conflicts=proceed&refresh=true' "$BODY" \
+  | python3 -c 'import sys,json;r=json.load(sys.stdin);print("marcados:",r.get("updated"),"| falhas:",len(r.get("failures",[])), r.get("error",""))'

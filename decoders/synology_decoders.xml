@@ -1,0 +1,10 @@
+<!-- synology_decoders.xml — NAS Synology: o Log Center manda syslog (formato BSD) para o Wazuh. -->
+<decoder name="synology">
+  <program_name type="pcre2">^(Connection|System)$</program_name>
+  <prematch>User [|Host [</prematch>
+</decoder>
+<decoder name="synology-campos">
+  <parent>synology</parent>
+  <regex type="pcre2">(?:User \[([^\]]*)\])?.*?(?:from |Host )\[(?:[^(\]]*\()?([0-9a-fA-F.:]+)\)?\](?:.*?via \[([^\]]*)\])?</regex>
+  <order>dstuser,srcip,via</order>
+</decoder>

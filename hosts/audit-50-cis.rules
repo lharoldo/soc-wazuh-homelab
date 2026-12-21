@@ -1,0 +1,30 @@
+## /etc/audit/rules.d/50-cis.rules — o que vale auditar num hipervisor caseiro (inspirado no CIS).
+## O agente Wazuh lê /var/log/audit/audit.log; as chaves (-k) viram regras em rules/auditd_rules.xml.
+## Sem "-e 2" (modo imutável): imutável exige reboot para mudar qualquer regra.
+-b 8192
+## usuários, grupos, senhas, sudo, ssh, cron
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d -p wa -k scope
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d -p wa -k sshd
+-w /root/.ssh -p wa -k chaves_root
+-w /etc/crontab -p wa -k cron
+-w /etc/cron.d -p wa -k cron
+-w /var/spool/cron -p wa -k cron
+## rede, hora, módulos do kernel
+-w /etc/network/interfaces -p wa -k rede
+-w /etc/hosts -p wa -k rede
+-a always,exit -F arch=b64 -S sethostname,setdomainname -k rede
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -F auid!=unset -k hora
+-w /etc/localtime -p wa -k hora
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modulos
+-w /usr/sbin/insmod -p x -k modulos
+-w /usr/sbin/modprobe -p x -k modulos
+## ações de gente (sessão SSH/console), não de serviço
+-a always,exit -F arch=b64 -S mount -F auid!=unset -k montagem
+-a always,exit -F arch=b64 -S chmod,fchmod,fchmodat,chown,fchown,lchown,fchownat -F auid!=unset -F dir=/etc -k permissao
+-w /var/log/sudo.log -p wa -k sudo_log

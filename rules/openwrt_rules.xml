@@ -1,0 +1,81 @@
+<!-- openwrt_rules.xml — regras dos roteadores OpenWrt para o painel "SOC da Casa".
+     IDs 100300-100329. Nível >= 12 vai para o Telegram: aqui nada passa de 10 (rede é contexto, não incidente).
+     Instalar em /var/ossec/etc/rules/ no manager. -->
+<group name="homelab,openwrt,roteador,">
+
+  <rule id="100300" level="3">
+    <decoded_as>openwrt-hostapd</decoded_as>
+    <field name="wifi_event">^AP-STA-CONNECTED$</field>
+    <description>Wi-Fi: aparelho $(mac) conectou em $(iface)</description>
+    <group>wifi,</group>
+  </rule>
+
+  <rule id="100302" level="3">
+    <decoded_as>openwrt-dnsmasq-dhcp</decoded_as>
+    <match>DHCPACK</match>
+    <description>DHCP: $(device) recebeu IP $(srcip)</description>
+    <group>dhcp,</group>
+  </rule>
+
+  <rule id="100303" level="3">
+    <if_sid>51009</if_sid>
+    <description>Roteador: login SSH com senha</description>
+    <group>authentication_success,roteador_login,</group>
+  </rule>
+
+  <!-- Login no roteador vindo de máquina fora da lista de automação.
+       AJUSTE a lista: aqui 192.168.1.1 e .2 (os dois roteadores, um vigia o outro),
+       .10 (hipervisor) e .100 (máquina de automação). -->
+  <rule id="100304" level="10">
+    <if_sid>51009,51010</if_sid>
+    <match type="pcre2">from (?!192\.168\.1\.(1|2|10|100):)</match>
+    <description>Roteador: login SSH de origem fora da lista conhecida</description>
+    <group>authentication_success,roteador_login,</group>
+  </rule>
+
+  <rule id="100305" level="8">
+    <decoded_as>openwrt-netifd</decoded_as>
+    <field name="iface_status">^down$</field>
+    <description>Roteador: interface $(iface) caiu</description>
+    <group>rede_queda,</group>
+  </rule>
+
+  <rule id="100306" level="3">
+    <decoded_as>openwrt-netifd</decoded_as>
+    <field name="iface_status">^up$</field>
+    <description>Roteador: interface $(iface) voltou</description>
+    <group>rede_volta,</group>
+  </rule>
+
+  <rule id="100307" level="3">
+    <decoded_as>openwrt-dawn</decoded_as>
+    <match>Kicking</match>
+    <description>Wi-Fi: dawn mudou um aparelho de AP (sinal/uso baixo)</description>
+    <group>wifi,</group>
+  </rule>
+
+  <rule id="100310" level="5">
+    <decoded_as>homelab-vigia</decoded_as>
+    <description>Vigia de rede avisou (roteador)</description>
+    <group>homelab_vigia,</group>
+  </rule>
+
+  <rule id="100311" level="0">
+    <if_sid>100310</if_sid>
+    <match>tudo certo</match>
+    <description>Vigia de rede: tudo certo (ignorado)</description>
+  </rule>
+
+</group>
+
+<!-- Scanner de rede autorizado: um script agendado põe a placa em modo promíscuo para detectar
+     servidor DHCP intruso. É esperado → rotina (nível 3), não "atenção".
+     AJUSTE auid/uid para o usuário que roda o scanner (em CT LXC sem privilégio o uid aparece deslocado, ex.: 100000+). -->
+<group name="homelab,audit,">
+  <rule id="100320" level="3">
+    <if_sid>80710</if_sid>
+    <match>auid=101000 uid=100000</match>
+    <description>Rotina: scanner de rede autorizado escutando a rede (modo promíscuo)</description>
+    <group>homelab_rotina,</group>
+  </rule>
+</group>
